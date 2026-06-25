@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pemindai Umur — Age Detection · ResNet-50</title>
+  <meta name="description"
+    content="Deteksi kelompok umur dari foto secara instan langsung di browser. Powered by ResNet-50 ONNX, tanpa data dikirim ke server.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap"
+    rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js"></script>
+  <style>
+    :root {
+      --ink: #1c1d2e;
+      --paper: #f3f4fb;
+      --line: #1c1d2e;
+      --accent: #3d5afe;
+      --accent-warm: #e53935;
+      --accent-soft: #c5ceff;
+      --accent-soft2: #eef0ff;
+      --teal: #0097a7;
+      --teal-soft: #e0f7fa;
+      --mono: 'IBM Plex Mono', 'Courier New', monospace;
+      --serif: Georgia, serif;
+      --sans: 'IBM Plex Sans', sans-serif;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+      background-image:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      background-size: 64px 64px;
+      background-position: -1px -1px;
+      background-color: var(--paper);
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: var(--paper);
+      opacity: .93;
+      z-index: -1;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 48px 80px;
+    }
+
+    /* ============ TOP BAND ============ */
+    .top-band {
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--teal), #a5b4fc);
+    }
+
+    /* ============ HERO ============ */
+    .hero {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 64px 48px 56px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-family: var(--serif);
+      font-size: clamp(40px, 8vw, 68px);
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      line-height: 1.05;
+    }
+
+    h1 .accent-word {
+      color: var(--accent);
+    }
+
+    .hero-sub {
+      font-size: 16px;
+      color: #5b5c6e;
+      max-width: 52ch;
+      margin: 18px auto 28px;
+      line-height: 1.6;
+    }
+
+    .hero-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: 14px 28px;
+      border: 1px solid var(--ink);
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--paper);
+      cursor: pointer;
+      transition: .15s;
+      text-decoration: none;
+    }
+
+    .hero-cta:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .hero-cta .arrow {
+      transition: .15s;
+    }
+
+    .hero-cta:hover .arrow {
+      transform: translateY(3px);
+    }
+
+    .hero-frame {
+      margin-top: 44px;
+      border: 1px solid var(--ink);
+      border-radius: 16px;
+      padding: 0;
+      background: #fff;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      overflow: hidden;
+    }
+
+    .hero-stat {
+      text-align: center;
+      padding: 28px 24px;
+      border-right: 1px solid #e0e0f0;
+    }
+
+    .hero-stat:last-child {
+      border-right: none;
+    }
+
+    .hero-stat .num {
+      font-family: var(--serif);
+      font-size: 36px;
+      font-weight: 900;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .hero-stat .lab {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: #8b8c9e;
+      margin-top: 6px;
+    }
+
+    /* ============ SHARED SECTION ============ */
+    .section {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 56px 48px;
+    }
+
+    .section-head {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .section-eyebrow {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: #8b8c9e;
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-family: var(--serif);
+      font-size: clamp(26px, 4vw, 36px);
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #d0d0e4;
+      width: calc(100% - 96px);
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    /* ============ HOW IT WORKS ============ */
+    .steps {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    @media(min-width:680px) {
+      .steps {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .step {
+      border: 1px solid var(--ink);
+      border-radius: 12px;
+      padding: 28px 24px;
+      background: #fff;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .step .step-num {
+      font-family: var(--serif);
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--accent-soft);
+      -webkit-text-stroke: 1.5px var(--accent);
+      line-height: 1;
+      margin-bottom: 14px;
+    }
+
+    .step h3 {
+      font-family: var(--serif);
+      font-size: 18px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .step p {
+      font-size: 13px;
+      color: #5b5c6e;
+      line-height: 1.6;
+      flex: 1;
+    }
+
+    .step-arrow {
+      display: none;
+      position: absolute;
+      top: 50%;
+      right: -26px;
+      transform: translateY(-50%);
+      font-size: 18px;
+      color: #ccc8e8;
+    }
+
+    @media(min-width:680px) {
+      .step:not(:last-child) .step-arrow {
+        display: block;
+      }
+    }
+
+    /* ============ AGE CLASSES GRID ============ */
+    .age-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .age-card {
+      border: 1px solid var(--ink);
+      border-radius: 12px;
+      padding: 28px 12px;
+      background: #fff;
+      text-align: center;
+      transition: .2s;
+      cursor: default;
+    }
+
+    .age-card:hover {
+      background: var(--accent-soft2);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(61, 90, 254, .12);
+    }
+
+    .age-card .age-icon {
+      font-size: 36px;
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .age-card .age-range {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .age-card .age-desc {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: #8b8c9e;
+    }
+
+    /* ============ DEMO SECTION ============ */
+    .demo-section {
+      background: #fff;
+      border-top: 3px solid var(--ink);
+      border-bottom: 3px solid var(--ink);
+      padding: 56px 48px;
+    }
+
+    .demo-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    /* ============ STATUS PILL ============ */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--ink);
+      margin-bottom: 18px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ccc8e8;
+    }
+
+    .status-dot.ok {
+      background: #43a047;
+    }
+
+    .status-dot.busy {
+      background: var(--accent);
+      animation: pulse 1s infinite;
+    }
+
+    .status-dot.err {
+      background: var(--accent-warm);
+    }
+
+    @keyframes pulse {
+      50% {
+        opacity: .3;
+      }
+    }
+
+    /* ============ TABS ============ */
+    .tabs {
+      display: flex;
+      border: 1px solid var(--ink);
+      border-radius: 10px 10px 0 0;
+      overflow: hidden;
+      margin-bottom: 0;
+    }
+
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      background: var(--paper);
+      border-right: 1px solid var(--ink);
+      transition: .15s;
+      user-select: none;
+    }
+
+    .tab:last-child {
+      border-right: none;
+    }
+
+    .tab.active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .tab:not(.active):hover {
+      background: var(--accent-soft);
+    }
+
+    .panel {
+      border: 1px solid var(--ink);
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+      background: #fff;
+      padding: 28px;
+      margin-bottom: 32px;
+    }
+
+    .panel.hidden {
+      display: none;
+    }
+
+    /* ============ DROPZONE ============ */
+    .dropzone {
+      border: 2px dashed var(--ink);
+      border-radius: 10px;
+      padding: 42px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: .15s;
+      background: repeating-linear-gradient(135deg, transparent, transparent 10px, rgba(0, 0, 0, .02) 10px, rgba(0, 0, 0, .02) 20px);
+    }
+
+    .dropzone:hover,
+    .dropzone.drag {
+      border-color: var(--accent);
+      background: var(--accent-soft2);
+    }
+
+    .dropzone-icon {
+      font-size: 40px;
+      margin-bottom: 10px;
+    }
+
+    .dropzone p {
+      font-size: 13px;
+      color: #5b5c6e;
+    }
+
+    .dropzone .hint {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #8b8c9e;
+      margin-top: 4px;
+    }
+
+    .dropzone-btns {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 18px;
+    }
+
+    input[type=file] {
+      display: none;
+    }
+
+    /* ============ BUTTONS ============ */
+    button {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: 11px 22px;
+      border: 1px solid var(--ink);
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--paper);
+      cursor: pointer;
+      transition: .15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    button:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--ink);
+    }
+
+    button.secondary:hover {
+      background: var(--accent-soft);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    button.danger {
+      background: transparent;
+      color: #c0392b;
+      border-color: #c0392b;
+    }
+
+    button.danger:hover {
+      background: #fdecea;
+    }
+
+    button:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    /* ============ RESULT STAGE ============ */
+    .stage {
+      margin-top: 24px;
+      display: none;
+    }
+
+    .stage.show {
+      display: block;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media(min-width:620px) {
+      .stage-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+      }
+    }
+
+    /* Preview image */
+    .preview-box {
+      border: 1px solid var(--ink);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #eee;
+      position: relative;
+    }
+
+    .preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .preview-badge {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(28, 29, 46, .85);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Results panel */
+    .results h3 {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 900;
+      margin-bottom: 14px;
+    }
+
+    .result-item {
+      border: 1px solid var(--ink);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 12px;
+      transition: .15s;
+    }
+
+    .result-item:hover {
+      background: var(--accent-soft2);
+    }
+
+    .result-item.winner {
+      border-color: var(--accent);
+      background: var(--accent-soft2);
+    }
+
+    .result-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .result-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+
+    .result-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .result-label {
+      font-family: var(--serif);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .result-label.winner-label {
+      color: var(--accent);
+    }
+
+    .result-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: #8b8c9e;
+      margin-top: 2px;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .result-pct {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .result-bar-track {
+      height: 6px;
+      background: var(--paper);
+      border: 1px solid #d0d0e4;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .result-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+      width: 0%;
+      transition: width .7s cubic-bezier(.25, .46, .45, .94);
+    }
+
+    .result-item.winner .result-bar-fill {
+      background: var(--accent);
+    }
+
+    /* Winner chip */
+    .winner-chip {
+      font-family: var(--mono);
+      font-size: 10px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 999px;
+      padding: 2px 10px;
+      letter-spacing: .06em;
+      flex-shrink: 0;
+    }
+
+    /* Insight box */
+    .insight-box {
+      margin-top: 16px;
+      border: 1px solid #d0d0e4;
+      border-radius: 10px;
+      padding: 16px 18px;
+      background: var(--paper);
+      font-size: 13px;
+      color: #5b5c6e;
+      line-height: 1.65;
+    }
+
+    .insight-box strong {
+      color: var(--ink);
+    }
+
+    /* Reset row */
+    .reset-row {
+      display: flex;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    /* ============ CAMERA MODAL (getUserMedia) ============ */
+    #camera-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(28, 29, 46, .82);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    #camera-modal.show {
+      display: flex;
+    }
+
+    .cam-modal-box {
+      background: #fff;
+      border: 1px solid var(--ink);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 24px 60px rgba(28, 29, 46, .25);
+    }
+
+    .cam-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .cam-modal-header h3 {
+      font-family: var(--serif);
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .btn-close-cam {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid #d0d0e4;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: .15s;
+      padding: 0;
+      min-width: unset;
+    }
+
+    .btn-close-cam:hover {
+      background: #fdecea;
+      border-color: var(--accent-warm);
+      color: var(--accent-warm);
+    }
+
+    #camera-video {
+      width: 100%;
+      border: 1px solid var(--ink);
+      border-radius: 10px;
+      background: #000;
+      display: block;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .cam-controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .cam-error {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--accent-warm);
+      font-size: 13px;
+      line-height: 1.7;
+      border: 1px dashed var(--accent-warm);
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+
+    .cam-error-icon {
+      font-size: 36px;
+      margin-bottom: 10px;
+    }
+
+    /* ============ PROCESSING OVERLAY ============ */
+    #processing-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      background: rgba(28, 29, 46, .72);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    #processing-overlay.show {
+      display: flex;
+    }
+
+    .proc-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(61, 90, 254, .25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    #processing-overlay p {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--paper);
+      letter-spacing: .06em;
+    }
+
+    /* ============ INFO CARDS ============ */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media(min-width:680px) {
+      .info-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media(min-width:1000px) {
+      .info-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .info-card {
+      border: 1px solid var(--ink);
+      border-radius: 12px;
+      padding: 20px;
+      background: #fff;
+    }
+
+    .info-card h4 {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .info-card p {
+      font-size: 13px;
+      color: #5b5c6e;
+      line-height: 1.6;
+    }
+
+    .class-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      border: 1px solid var(--ink);
+      border-radius: 999px;
+      padding: 3px 10px;
+      background: var(--paper);
+    }
+
+    /* ============ FOOTER ============ */
+    .site-footer {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 48px 0;
+    }
+
+    footer {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid #d0d0e4;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #8b8c9e;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 40px;
+    }
+
+    /* ============ MOBILE ============ */
+    @media(max-width:680px) {
+
+      .hero,
+      .section,
+      .site-footer {
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+
+      .demo-section {
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+
+      h1 {
+        font-size: clamp(32px, 9vw, 52px);
+      }
+
+      .age-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .divider {
+        width: calc(100% - 40px);
+      }
+    }
+
+    /* ============ SCROLLBAR ============ */
+    ::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--paper);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #d0d0e4;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="top-band"></div>
+
+  <!-- ============ PROCESSING OVERLAY ============ -->
+  <div id="processing-overlay">
+    <div class="proc-spinner"></div>
+    <p id="processing-text">Memproses gambar…</p>
+  </div>
+
+  <!-- ============ CAMERA MODAL ============ -->
+  <div id="camera-modal">
+    <div class="cam-modal-box">
+      <div class="cam-modal-header">
+        <h3>📷 Ambil Foto dengan Kamera</h3>
+        <button class="btn-close-cam" id="close-cam-btn" aria-label="Tutup kamera">✕</button>
+      </div>
+      <video id="camera-video" autoplay playsinline></video>
+      <div class="cam-controls">
+        <button id="snap-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          Ambil Foto
+        </button>
+        <button class="secondary" id="switch-cam-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10" />
+            <path d="M3.51 15a9 9 0 102.13-9.36L1 10" />
+          </svg>
+          Ganti Kamera
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <span class="eyebrow">Klasifikasi Umur · ResNet-50 · ONNX · Client-Side</span>
+    <h1>Tebak kelompok umur dari<br><span class="accent-word">satu foto wajah</span></h1>
+    <p class="hero-sub">Upload foto atau ambil langsung dari kamera. Model ResNet-50 akan mengklasifikasikan kelompok
+      umur secara instan — semua diproses di browser, tanpa data dikirim ke server mana pun.</p>
+    <a href="#demo" class="hero-cta">Coba sekarang <span class="arrow">↓</span></a>
+
+    <div class="hero-frame">
+      <div class="hero-stat">
+        <div class="num">3</div>
+        <div class="lab">Kelompok umur</div>
+      </div>
+      <div class="hero-stat">
+        <div class="num">ResNet</div>
+        <div class="lab">Arsitektur model</div>
+      </div>
+      <div class="hero-stat">
+        <div class="num">100%</div>
+        <div class="lab">Diproses di browser</div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ============ CARA KERJA ============ -->
+  <section class="section">
+    <div class="section-head">
+      <div class="section-eyebrow">Alur singkat</div>
+      <h2 class="section-title">Cara kerjanya</h2>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">01</div>
+        <h3>Berikan foto</h3>
+        <p>Upload foto wajah dari galeri, atau aktifkan kamera dan arahkan ke wajah yang ingin dianalisis.</p>
+        <span class="step-arrow">→</span>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <h3>Preprocessing</h3>
+        <p>Gambar di-resize ke 224×224px, center-crop, lalu dinormalisasi menggunakan mean & std standar ImageNet.</p>
+        <span class="step-arrow">→</span>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <h3>Klasifikasi AI</h3>
+        <p>Model ResNet-50 menghasilkan probabilitas untuk 3 kelompok umur dan menampilkan hasilnya secara instan.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ KELOMPOK UMUR ============ -->
+  <section class="section">
+    <div class="section-head">
+      <div class="section-eyebrow">Yang bisa dikenali</div>
+      <h2 class="section-title">Kelompok umur</h2>
+    </div>
+    <div class="age-grid">
+      <div class="age-card">
+        <span class="age-icon">🧒</span>
+        <div class="age-range">0 – 18</div>
+        <div class="age-desc">Anak &amp; Remaja</div>
+      </div>
+      <div class="age-card">
+        <span class="age-icon">🧑</span>
+        <div class="age-range">18 – 55</div>
+        <div class="age-desc">Dewasa</div>
+      </div>
+      <div class="age-card">
+        <span class="age-icon">🧓</span>
+        <div class="age-range">55+</div>
+        <div class="age-desc">Lansia</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DEMO ============ -->
+  <section class="demo-section" id="demo">
+    <div class="demo-inner">
+      <div class="section-head">
+        <div class="section-eyebrow">Coba sekarang</div>
+        <h2 class="section-title">Pemindai Umur</h2>
+      </div>
+
+      <div id="model-status" class="status-pill">
+        <span class="status-dot busy" id="statusDot"></span>
+        <span id="statusText">Memuat model AI (≈94 MB)…</span>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" data-tab="upload" id="tab-upload">Unggah Foto</div>
+        <div class="tab" data-tab="camera" id="tab-camera">Kamera</div>
+      </div>
+
+      <!-- UPLOAD PANEL -->
+      <div class="panel" id="panel-upload">
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">🖼️</div>
+          <p>Klik untuk pilih foto wajah, atau seret &amp; lepas di sini</p>
+          <div class="hint">JPG / PNG / WEBP / BMP — wajah akan diklasifikasikan otomatis</div>
+          <div class="dropzone-btns">
+            <button id="pick-btn" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <polyline points="21 15 16 10 5 21" />
+              </svg>
+              Pilih Foto
+            </button>
+            <button class="secondary" id="cam-quick-btn" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              Kamera
+            </button>
+          </div>
+          <input type="file" id="file-input" accept="image/*">
+        </div>
+
+        <!-- Result stage (upload) -->
+        <div class="stage" id="upload-stage">
+          <div class="stage-grid">
+            <!-- Preview -->
+            <div class="preview-box">
+              <img id="preview-img" src="" alt="Foto yang dianalisis" style="min-height:200px;">
+              <div class="preview-badge" id="preview-badge">
+                <span id="preview-emoji">🎯</span>
+                <span id="preview-label">Menganalisis…</span>
+              </div>
+            </div>
+            <!-- Results -->
+            <div class="results">
+              <h3>Hasil Klasifikasi</h3>
+              <div id="result-items"></div>
+            </div>
+          </div>
+          <div class="reset-row">
+            <button class="secondary" id="reset-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="1 4 1 10 7 10" />
+                <path d="M3.51 15a9 9 0 102.13-9.36L1 10" />
+              </svg>
+              Pilih Foto Lain
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CAMERA PANEL (tab) -->
+      <div class="panel hidden" id="panel-camera">
+        <div style="text-align:center; padding: 32px 16px;">
+          <div style="font-size:48px; margin-bottom:16px;">📷</div>
+          <p style="font-family:var(--sans); font-size:14px; color:#5b5c6e; margin-bottom:20px; line-height:1.6;">
+            Gunakan kamera untuk mengambil foto wajah secara langsung.<br>
+            Modal kamera akan terbuka dan Anda bisa mengambil foto kapan saja.
+          </p>
+          <button id="open-cam-tab-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+            Buka Kamera
+          </button>
+        </div>
+
+        <!-- Result stage (camera) -->
+        <div class="stage" id="cam-stage">
+          <div class="stage-grid">
+            <div class="preview-box">
+              <img id="cam-preview-img" src="" alt="Foto dari kamera" style="min-height:200px;">
+              <div class="preview-badge" id="cam-preview-badge">
+                <span id="cam-preview-emoji">🎯</span>
+                <span id="cam-preview-label">Menganalisis…</span>
+              </div>
+            </div>
+            <div class="results">
+              <h3>Hasil Klasifikasi</h3>
+              <div id="cam-result-items"></div>
+            </div>
+          </div>
+          <div class="reset-row">
+            <button class="secondary" id="cam-reset-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="1 4 1 10 7 10" />
+                <path d="M3.51 15a9 9 0 102.13-9.36L1 10" />
+              </svg>
+              Ambil Foto Lain
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ INFO MODEL ============ -->
+  <section class="section">
+    <div class="section-head">
+      <div class="section-eyebrow">Yang perlu kamu tahu</div>
+      <h2 class="section-title">Tentang model ini</h2>
+    </div>
+    <div class="info-grid">
+      <div class="info-card">
+        <h4>3 Kelompok Umur</h4>
+        <p>Model diklasifikasikan untuk mengenali 3 kelompok umur:</p>
+        <div class="class-chips">
+          <span class="chip">🧒 0–18 Tahun</span>
+          <span class="chip">🧑 18–55 Tahun</span>
+          <span class="chip">🧓 55+ Tahun</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <h4>Privasi</h4>
+        <p>Tidak ada gambar yang dikirim ke server mana pun. Klasifikasi berjalan sepenuhnya di browser menggunakan ONNX
+          Runtime Web. Setelah halaman ditutup, semua data hilang.</p>
+      </div>
+      <div class="info-card">
+        <h4>Akurasi &amp; Batasan</h4>
+        <p>Hasil prediksi tergantung pada kualitas foto dan pencahayaan. Akurasi dapat menurun pada gambar buram, wajah
+          terlalu kecil, atau sudut wajah yang ekstrem.</p>
+      </div>
+      <div class="info-card">
+        <h4>Teknologi</h4>
+        <p>Arsitektur: ResNet-50 (image classification). Input: 224×224px, normalisasi ImageNet. Format ONNX, inferensi
+          via ONNX Runtime Web (WASM backend).</p>
+      </div>
+    </div>
+  </section>
+
+
+
+  <!-- ============ FOOTER ============ -->
+  <div class="site-footer">
+    <footer>
+      <span>Model dilatih pada 3 kelompok umur · ResNet-50 ONNX</span>
+      <span>🔒 Inferensi: 100% di browser · ONNX Runtime Web (WASM)</span>
+    </footer>
+  </div>
+
+  <script>
+    /* ============================================================
+       KONFIGURASI
+       ============================================================ */
+    const MODEL_PATH = './model_age_detection.onnx';
+    const CLASSES = ['0 – 18 Tahun', '18 – 55 Tahun', '55+ Tahun'];
+    const EMOJIS = ['🧒', '🧑', '🧓'];
+    const DESCS = ['Anak & Remaja', 'Dewasa', 'Lansia'];
+    const INSIGHTS = [
+      'Model mendeteksi fitur wajah fase pertumbuhan: kulit halus, kontur wajah yang belum sepenuhnya terbentuk.',
+      'Model mendeteksi fitur dewasa matang: struktur tulang wajah jelas, sedikit atau belum ada kerutan dalam.',
+      'Model mendeteksi fitur penuaan: kerutan, kelemahan jaringan kulit, dan perubahan pigmentasi yang terlihat jelas.'
+    ];
+    const IMAGENET_MEAN = [0.485, 0.456, 0.406];
+    const IMAGENET_STD = [0.229, 0.224, 0.225];
+    const INPUT_SIZE = 224;
+
+
+    let session = null;
+    let modelReady = false;
+
+    /* ============================================================
+       DOM REFS
+       ============================================================ */
+    const $ = id => document.getElementById(id);
+    const statusDot = $('statusDot');
+    const statusText = $('statusText');
+    const dropzone = $('dropzone');
+    const fileInput = $('file-input');
+    const pickBtn = $('pick-btn');
+    const camQuickBtn = $('cam-quick-btn');
+    const uploadStage = $('upload-stage');
+    const camStage = $('cam-stage');
+    const previewImg = $('preview-img');
+    const previewBadge = $('preview-badge');
+    const previewEmoji = $('preview-emoji');
+    const previewLabel = $('preview-label');
+    const camPreviewImg = $('cam-preview-img');
+    const camPreviewBadge = $('cam-preview-badge');
+    const camPreviewEmoji = $('cam-preview-emoji');
+    const camPreviewLabel = $('cam-preview-label');
+    const resultItems = $('result-items');
+    const camResultItems = $('cam-result-items');
+    const resetBtn = $('reset-btn');
+    const camResetBtn = $('cam-reset-btn');
+    const procOverlay = $('processing-overlay');
+    const procText = $('processing-text');
+    const cameraModal = $('camera-modal');
+    const cameraVideo = $('camera-video');
+    const snapBtn = $('snap-btn');
+    const switchCamBtn = $('switch-cam-btn');
+    const closeCamBtn = $('close-cam-btn');
+    const openCamTabBtn = $('open-cam-tab-btn');
+
+    /* ============================================================
+       STATUS
+       ============================================================ */
+    function setStatus(text, state) {
+      statusText.textContent = text;
+      statusDot.className = 'status-dot' + (state ? ' ' + state : '');
+    }
+
+    /* ============================================================
+       LOAD MODEL
+       ============================================================ */
+    async function loadModel() {
+      setStatus('Memuat model AI (≈94 MB)…', 'busy');
+      try {
+        ort.env.wasm.numThreads = 1;
+        session = await ort.InferenceSession.create(MODEL_PATH, {
+          executionProviders: ['wasm'],
+          graphOptimizationLevel: 'all'
+        });
+        modelReady = true;
+        setStatus('Model siap — Silakan upload foto!', 'ok');
+        console.log('[Model] Inputs:', session.inputNames, '| Outputs:', session.outputNames);
+      } catch (err) {
+        console.error('[Model] Error:', err);
+        setStatus('Gagal memuat model — pastikan file .onnx ada di folder yang sama.', 'err');
+      }
+    }
+
+    /* ============================================================
+       PREPROCESSING → Tensor [1, 3, 224, 224]
+       ============================================================ */
+    function preprocessImage(imgElement) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = INPUT_SIZE;
+      const ctx = canvas.getContext('2d');
+      const sw = imgElement.naturalWidth || imgElement.width;
+      const sh = imgElement.naturalHeight || imgElement.height;
+      const side = Math.min(sw, sh);
+      const sx = (sw - side) / 2, sy = (sh - side) / 2;
+      ctx.drawImage(imgElement, sx, sy, side, side, 0, 0, INPUT_SIZE, INPUT_SIZE);
+      const data = ctx.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE).data;
+      const N = INPUT_SIZE * INPUT_SIZE;
+      const tensor = new Float32Array(3 * N);
+      for (let i = 0; i < N; i++) {
+        tensor[0 * N + i] = (data[i * 4] / 255 - IMAGENET_MEAN[0]) / IMAGENET_STD[0];
+        tensor[1 * N + i] = (data[i * 4 + 1] / 255 - IMAGENET_MEAN[1]) / IMAGENET_STD[1];
+        tensor[2 * N + i] = (data[i * 4 + 2] / 255 - IMAGENET_MEAN[2]) / IMAGENET_STD[2];
+      }
+      return new ort.Tensor('float32', tensor, [1, 3, INPUT_SIZE, INPUT_SIZE]);
+    }
+
+    function softmax(logits) {
+      const max = Math.max(...logits);
+      const exps = logits.map(v => Math.exp(v - max));
+      const sum = exps.reduce((a, b) => a + b, 0);
+      return exps.map(v => v / sum);
+    }
+
+    /* ============================================================
+       INFERENCE
+       ============================================================ */
+    async function runInference(imgElement, targetPreview, targetBadgeEmoji, targetBadgeLabel, targetItems, targetStage) {
+      if (!modelReady || !session) { alert('Model belum siap, mohon tunggu.'); return; }
+      showProc('Menjalankan model AI…');
+      await new Promise(r => setTimeout(r, 60));
+      try {
+        const tensor = preprocessImage(imgElement);
+        const feeds = { [session.inputNames[0]]: tensor };
+        const results = await session.run(feeds);
+        const logits = Array.from(results[session.outputNames[0]].data);
+        const probs = softmax(logits);
+        console.log('[Inference] probs:', probs);
+        hideProc();
+        displayResults(probs, targetPreview, targetBadgeEmoji, targetBadgeLabel, targetItems, targetStage);
+      } catch (err) {
+        hideProc();
+        console.error('[Inference] Error:', err);
+        alert('Error saat inferensi:\n' + err.message);
+      }
+    }
+
+    /* ============================================================
+       DISPLAY RESULTS
+       ============================================================ */
+    function displayResults(probs, imgEl, badgeEmoji, badgeLabel, itemsEl, stageEl) {
+      const winIdx = probs.indexOf(Math.max(...probs));
+
+      // Winner badge on image
+      badgeEmoji.textContent = EMOJIS[winIdx];
+      badgeLabel.textContent = CLASSES[winIdx];
+
+      // Build result items HTML
+      itemsEl.innerHTML = '';
+      [0, 1, 2].forEach(i => {
+        const pct = Math.round(probs[i] * 100);
+        const isWinner = i === winIdx;
+        const div = document.createElement('div');
+        div.className = 'result-item' + (isWinner ? ' winner' : '');
+        div.innerHTML = `
+      <div class="result-row">
+        <span class="result-icon">${EMOJIS[i]}</span>
+        <div class="result-body">
+          <div class="result-label${isWinner ? ' winner-label' : ''}">${CLASSES[i]}</div>
+          <div class="result-meta">${DESCS[i]}</div>
+        </div>
+        ${isWinner ? '<span class="winner-chip">PREDIKSI</span>' : ''}
+        <span class="result-pct">${pct}%</span>
+      </div>
+      <div class="result-bar-track">
+        <div class="result-bar-fill" data-target="${pct}"></div>
+      </div>
+    `;
+        itemsEl.appendChild(div);
+      });
+
+      // Animate bars after paint
+      requestAnimationFrame(() => {
+        itemsEl.querySelectorAll('.result-bar-fill').forEach(bar => {
+          bar.style.width = bar.dataset.target + '%';
+        });
+      });
+
+      // Insight for winner
+      const insight = document.createElement('div');
+      insight.className = 'insight-box';
+      insight.innerHTML = `<strong>${EMOJIS[winIdx]} ${CLASSES[winIdx]} · ${Math.round(probs[winIdx] * 100)}% keyakinan</strong><br>${INSIGHTS[winIdx]}`;
+      itemsEl.appendChild(insight);
+
+      // Show stage
+      stageEl.classList.add('show');
+    }
+
+    /* ============================================================
+       HANDLE FILE
+       ============================================================ */
+    function handleFile(file, isCam = false) {
+      if (!file || !file.type.startsWith('image/')) { alert('Pilih file gambar yang valid!'); return; }
+      if (!modelReady) { alert('Model masih dimuat, mohon tunggu.'); return; }
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          if (isCam) {
+            camPreviewImg.src = e.target.result;
+            camStage.classList.remove('show');
+            camResultItems.innerHTML = '';
+            runInference(img, camPreviewImg, camPreviewEmoji, camPreviewLabel, camResultItems, camStage);
+          } else {
+            previewImg.src = e.target.result;
+            uploadStage.classList.remove('show');
+            resultItems.innerHTML = '';
+            runInference(img, previewImg, previewEmoji, previewLabel, resultItems, uploadStage);
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    /* ============================================================
+       DROPZONE
+       ============================================================ */
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault(); dropzone.classList.remove('drag');
+      handleFile(e.dataTransfer.files[0]);
+    });
+    dropzone.addEventListener('click', e => {
+      if (pickBtn.contains(e.target) || camQuickBtn.contains(e.target)) return;
+      fileInput.click();
+    });
+    pickBtn.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+    camQuickBtn.addEventListener('click', e => { e.stopPropagation(); openCamera(false); });
+    fileInput.addEventListener('change', e => { handleFile(e.target.files[0]); fileInput.value = ''; });
+
+    /* ============================================================
+       TABS
+       ============================================================ */
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const which = tab.dataset.tab;
+        $('panel-upload').classList.toggle('hidden', which !== 'upload');
+        $('panel-camera').classList.toggle('hidden', which !== 'camera');
+      });
+    });
+    openCamTabBtn.addEventListener('click', () => openCamera(true));
+
+    /* ============================================================
+       RESET
+       ============================================================ */
+    resetBtn.addEventListener('click', () => {
+      uploadStage.classList.remove('show');
+      resultItems.innerHTML = '';
+      fileInput.value = '';
+      previewImg.src = '';
+    });
+    camResetBtn.addEventListener('click', () => {
+      camStage.classList.remove('show');
+      camResultItems.innerHTML = '';
+      camPreviewImg.src = '';
+    });
+
+    /* ============================================================
+       PROCESSING OVERLAY
+       ============================================================ */
+    function showProc(msg) { procText.textContent = msg || 'Memproses…'; procOverlay.classList.add('show'); }
+    function hideProc() { procOverlay.classList.remove('show'); }
+
+    /* ============================================================
+       CAMERA MODAL (getUserMedia)
+       ============================================================ */
+    let cameraStream = null;
+    let facingMode = 'user';
+    let cameraForCamTab = false; // which panel to populate
+
+    async function openCamera(forCamTab = false) {
+      cameraForCamTab = forCamTab;
+      cameraModal.classList.add('show');
+      await startStream();
+    }
+
+    async function startStream() {
+      stopStream();
+      // Clear old error
+      const old = cameraModal.querySelector('.cam-error');
+      if (old) old.remove();
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        cameraVideo.srcObject = cameraStream;
+        cameraVideo.style.display = 'block';
+      } catch (err) {
+        console.error('[Camera]', err);
+        cameraVideo.style.display = 'none';
+        const box = cameraModal.querySelector('.cam-modal-box');
+        const errDiv = document.createElement('div');
+        errDiv.className = 'cam-error';
+        errDiv.innerHTML = `
+      <div class="cam-error-icon">🚫</div>
+      <strong>Kamera tidak dapat diakses</strong><br>
+      ${err.name === 'NotAllowedError' ? 'Izin kamera ditolak. Klik ikon kunci di address bar dan izinkan akses kamera.'
+            : err.name === 'NotFoundError' ? 'Tidak ada kamera yang terdeteksi.'
+              : 'Error: ' + err.message}<br><br>
+      <button class="secondary" id="fallback-btn" style="margin:0 auto;">📁 Upload File Saja</button>
+    `;
+        box.appendChild(errDiv);
+        document.getElementById('fallback-btn').addEventListener('click', () => {
+          closeCamera();
+          fileInput.click();
+        });
+      }
+    }
+
+    function stopStream() {
+      if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+      cameraVideo.srcObject = null;
+    }
+    function closeCamera() { stopStream(); cameraModal.classList.remove('show'); }
+
+    // Snap
+    snapBtn.addEventListener('click', () => {
+      if (!cameraStream) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = cameraVideo.videoWidth || 640;
+      canvas.height = cameraVideo.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
+      ctx.drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+      const dataURL = canvas.toDataURL('image/jpeg', 0.92);
+      closeCamera();
+      const img = new Image();
+      img.onload = () => {
+        if (cameraForCamTab) {
+          camPreviewImg.src = dataURL;
+          camStage.classList.remove('show');
+          camResultItems.innerHTML = '';
+          runInference(img, camPreviewImg, camPreviewEmoji, camPreviewLabel, camResultItems, camStage);
+        } else {
+          previewImg.src = dataURL;
+          uploadStage.classList.remove('show');
+          resultItems.innerHTML = '';
+          runInference(img, previewImg, previewEmoji, previewLabel, resultItems, uploadStage);
+        }
+      };
+      img.src = dataURL;
+    });
+
+    switchCamBtn.addEventListener('click', async () => {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      await startStream();
+    });
+    closeCamBtn.addEventListener('click', closeCamera);
+    cameraModal.addEventListener('click', e => { if (e.target === cameraModal) closeCamera(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCamera(); });
+
+
+
+    /* ============================================================
+       BOOT
+       ============================================================ */
+    window.addEventListener('DOMContentLoaded', loadModel);
+  </script>
+</body>
+
+</html>
